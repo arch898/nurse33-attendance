@@ -1,0 +1,52 @@
+name: Apply NURSE33 Profile Update
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "NURSE33-PROFILE-SETUP-PATCH.zip"
+      - ".github/workflows/apply-profile-patch.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply-update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract profile update
+        run: |
+          ZIP="NURSE33-PROFILE-SETUP-PATCH.zip"
+
+          if [ ! -f "$ZIP" ]; then
+            echo "Update ZIP not found"
+            exit 1
+          fi
+
+          mkdir patch
+          unzip -q "$ZIP" -d patch
+
+          SOURCE="patch/NURSE33-ANDROID-V6.3-HOSTING"
+
+          if [ ! -f "$SOURCE/frontend/src/main.js" ]; then
+            echo "Project files not found"
+            exit 1
+          fi
+
+          cp -a "$SOURCE"/. .
+
+          rm -rf patch "$ZIP"
+
+      - name: Commit updated project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Apply NURSE33 profile setup update" || exit 0
+          git push
