@@ -43,8 +43,30 @@ export default async ({ req, res, log, error }) => {
     // All remaining actions require a real Appwrite user JWT and a staff record.
     const auth = await requireStaff(req, cfg);
     if (!auth.ok) return res.json({ ok: false, error: auth.error }, auth.status, headers);
-    const { userId, role } = auth;
+    const { userId, role, staff, user } = auth;
     const writeAllowed = role === 'supervisor';
+
+    // Authenticated staff profile: role and status are always server-controlled.
+    if (action === 'auth.me') {
+      return res.json({ ok: true, user: {
+        userId, fullName: staff.full_name || '', email: user.email || staff.email || '',
+        role: staff.role, status: staff.status,
+        profileComplete: Boolean(String(staff.full_name || '').trim()),
+      } }, 200, headers);
+    }
+
+    if (action === 'staff.profile.update') {
+      const fullName = clean(body.fullName, 150);
+      if (fullName.length < 3) return res.json({ ok: false, error: 'اكتب الاسم الكامل (3 أحرف على الأقل).' }, 400, headers);
+      const updated = await patchRow(cfg, TABLES.staff, staff.$id, {
+        full_name: fullName,
+        email: clean(user.email || staff.email, 150),
+      });
+      return res.json({ ok: true, user: {
+        userId, fullName: updated.full_name, email: user.email || updated.email,
+        role: updated.role, status: updated.status, profileComplete: true,
+      } }, 200, headers);
+    }
 
     if (action === 'session.start') {
       if (!writeAllowed) return forbidden(res, headers);
@@ -178,7 +200,7 @@ async function requireStaff(req, cfg) {
   catch { return { ok: false, status: 401, error: 'Invalid or expired user session' }; }
   const staff = await findOne(cfg, TABLES.staff, 'user_id', user.$id);
   if (!staff || staff.status !== 'active' || !['supervisor', 'viewer'].includes(staff.role)) return { ok: false, status: 403, error: 'This account is not an active NURSE 33 staff member' };
-  return { ok: true, userId: user.$id, role: staff.role };
+  return { ok: true, userId: user.$id, role: staff.role, staff, user };
 }
 function forbidden(res, headers) { return res.json({ ok: false, error: 'Read-only role: supervisor permission required' }, 403, headers); }
 function publicSession(s) { return { id: s.$id, name: s.session_name, status: s.status, startedAt: s.started_at, endedAt: s.ended_at || null, createdBy: s.created_by }; }
