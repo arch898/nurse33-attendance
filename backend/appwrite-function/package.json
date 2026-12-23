@@ -1,0 +1,7 @@
+{
+  "name": "nurse33-api",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" }
+}
